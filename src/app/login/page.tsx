@@ -7,11 +7,8 @@ import { createClient } from "@/lib/supabase-client";
 import { BrandMark } from "@/components/BrandMark";
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -21,36 +18,14 @@ export default function LoginPage() {
     setErr("");
     setLoading(true);
 
-    if (mode === "signup") {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: fullName || email.split("@")[0],
-            role: role || "New Hire",
-          },
-        },
-      });
-      if (error) {
-        setErr(error.message);
-        setLoading(false);
-        return;
-      }
-      // Supabase may require email confirmation depending on project settings.
-      // For internal KRC use, turn off email confirmation in Supabase dashboard.
-      router.push("/dashboard");
-      router.refresh();
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        setErr(error.message);
-        setLoading(false);
-        return;
-      }
-      router.push("/dashboard");
-      router.refresh();
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      setErr(error.message);
+      setLoading(false);
+      return;
     }
+    router.push("/dashboard");
+    router.refresh();
   };
 
   return (
@@ -77,40 +52,12 @@ export default function LoginPage() {
           <div className="flex items-center justify-between mb-6 pb-4 border-b border-neutral-800">
             <div>
               <div className="text-xs font-mono text-neutral-500 tracking-widest">ACCESS//CONTROL</div>
-              <div className="text-2xl font-bold mt-1">
-                {mode === "signin" ? "Sign in" : "Create account"}
-              </div>
+              <div className="text-2xl font-bold mt-1">Sign in</div>
             </div>
             <Lock className="w-6 h-6 text-[#03fcfc]" />
           </div>
 
           <div className="space-y-4">
-            {mode === "signup" && (
-              <>
-                <div>
-                  <label className="text-[10px] font-mono tracking-widest text-neutral-500">
-                    FULL NAME
-                  </label>
-                  <input
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full mt-1 bg-black border border-neutral-800 px-4 py-3 text-white focus:outline-none focus:border-[#03fcfc] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-mono tracking-widest text-neutral-500">
-                    ROLE
-                  </label>
-                  <input
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    placeholder="e.g. Robotics Intern"
-                    className="w-full mt-1 bg-black border border-neutral-800 px-4 py-3 text-white focus:outline-none focus:border-[#03fcfc] text-sm"
-                  />
-                </div>
-              </>
-            )}
-
             <div>
               <label className="text-[10px] font-mono tracking-widest text-neutral-500">EMAIL</label>
               <input
@@ -146,19 +93,13 @@ export default function LoginPage() {
               disabled={loading || !email || !password}
               className="w-full bg-[#03fcfc] hover:bg-[#5afdfd] disabled:opacity-50 disabled:cursor-not-allowed text-black font-bold py-3 transition-colors flex items-center justify-center gap-2 group"
             >
-              {loading ? "…" : mode === "signin" ? "AUTHENTICATE" : "CREATE ACCOUNT"}
+              {loading ? "…" : "AUTHENTICATE"}
               <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
 
-            <button
-              onClick={() => {
-                setMode(mode === "signin" ? "signup" : "signin");
-                setErr("");
-              }}
-              className="w-full text-xs font-mono tracking-widest text-neutral-500 hover:text-[#03fcfc] pt-2"
-            >
-              {mode === "signin" ? "NEED AN ACCOUNT? SIGN UP" : "HAVE AN ACCOUNT? SIGN IN"}
-            </button>
+            <div className="text-[10px] font-mono tracking-widest text-neutral-600 text-center pt-2">
+              ACCESS BY INVITATION ONLY // CONTACT YOUR ADMIN
+            </div>
           </div>
         </div>
 
