@@ -7,28 +7,46 @@ import { createClient } from "@/lib/supabase-client";
 import { BrandMark } from "@/components/BrandMark";
 
 export default function SetPasswordPage() {
+  const [fullName, setFullName] = useState("");
+  const [role, setRole] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
   const router = useRouter();
   const supabase = createClient();
 
-  // Guard: if the user landed here without an active session (no invite/recovery
-  // token exchanged), send them back to login. Otherwise setUser() silently no-ops.
   useEffect(() => {
-    supabase.auth.getUser().then(({ data, error }) => {
+    (async () => {
+      const { data, error } = await supabase.auth.getUser();
       if (error || !data.user) {
         router.replace("/login?error=invite_expired");
         return;
       }
+      setUserId(data.user.id);
+
+      // Pre-fill from existing profile (if trigger already seeded it, user can edit the default).
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("full_name, role")
+        .eq("id", data.user.id)
+        .single();
+      if (profile) {
+        setFullName(profile.full_name ?? "");
+        setRole(profile.role ?? "");
+      }
       setChecking(false);
-    });
+    })();
   }, [router, supabase]);
 
   const handleSubmit = async () => {
     setErr("");
+    if (!fullName.trim()) {
+      setErr("Display name is required.");
+      return;
+    }
     if (password.length < 6) {
       setErr("Password must be at least 6 characters.");
       return;
@@ -37,13 +55,29 @@ export default function SetPasswordPage() {
       setErr("Passwords do not match.");
       return;
     }
+    if (!userId) {
+      setErr("Session expired — please use the invite link again.");
+      return;
+    }
     setLoading(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) {
-      setErr(error.message);
+
+    const { error: pwErr } = await supabase.auth.updateUser({ password });
+    if (pwErr) {
+      setErr(pwErr.message);
       setLoading(false);
       return;
     }
+
+    const { error: profileErr } = await supabase
+      .from("profiles")
+      .update({ full_name: fullName.trim(), role: role.trim() || null })
+      .eq("id", userId);
+    if (profileErr) {
+      setErr(profileErr.message);
+      setLoading(false);
+      return;
+    }
+
     router.push("/dashboard");
     router.refresh();
   };
@@ -82,19 +116,41 @@ export default function SetPasswordPage() {
               <div className="text-xs font-mono text-neutral-500 tracking-widest">
                 INVITE//ACCEPTED
               </div>
-              <div className="text-2xl font-bold mt-1">Set your password</div>
+              <div className="text-2xl font-bold mt-1">Complete your account</div>
             </div>
             <Lock className="w-6 h-6 text-[#03fcfc]" />
           </div>
 
           <div className="flex items-start gap-2 text-xs text-neutral-400 bg-[#03fcfc]/5 border border-[#03fcfc]/30 p-3 mb-4">
             <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#03fcfc]" />
-            <span>
-              Choose a password you&apos;ll use to sign in. Minimum 6 characters.
-            </span>
+            <span>Set your display name and a password. You&apos;ll use the email + password to sign in.</span>
           </div>
 
           <div className="space-y-4">
+            <div>
+              <label className="text-[10px] font-mono tracking-widest text-neutral-500">
+                FULL NAME
+              </label>
+              <input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="e.g. Steven Kurtin"
+                className="w-full mt-1 bg-black border border-neutral-800 px-4 py-3 text-white focus:outline-none focus:border-[#03fcfc] text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="text-[10px] font-mono tracking-widest text-neutral-500">
+                ROLE <span className="text-neutral-700">(OPTIONAL)</span>
+              </label>
+              <input
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                placeholder="e.g. Robotics Intern"
+                className="w-full mt-1 bg-black border border-neutral-800 px-4 py-3 text-white focus:outline-none focus:border-[#03fcfc] text-sm"
+              />
+            </div>
+
             <div>
               <label className="text-[10px] font-mono tracking-widest text-neutral-500">
                 NEW PASSWORD
@@ -129,7 +185,7 @@ export default function SetPasswordPage() {
 
             <button
               onClick={handleSubmit}
-              disabled={loading || !password || !confirm}
+              disabled={loading || !fullName || !password || !confirm}
               className="w-full bg-[#03fcfc] hover:bg-[#5afdfd] disabled:opacity-50 disabled:cursor-not-allowed text-black font-bold py-3 transition-colors flex items-center justify-center gap-2 group"
             >
               {loading ? "…" : "SAVE & CONTINUE"}
